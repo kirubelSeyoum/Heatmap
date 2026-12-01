@@ -228,6 +228,7 @@ body.modalopen{overflow:hidden}
 .lgbar{height:8px;border-radius:4px;margin-top:2px}
 .lgend{display:flex;justify-content:space-between;font-size:11px;color:var(--ink2)}
 .dnote{font-size:11px;color:var(--ink2);margin:6px 0 0}
+.anames{display:flex;flex-direction:column;gap:8px}.arow{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink2)}.arow input{font:inherit;color:var(--ink)}
 .fbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--ink2)}
 .fbar[hidden]{display:none}
 .fbar select,.fbar input[type=date]{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:6px 8px}
@@ -347,6 +348,12 @@ tr.row.on td{background:rgba(217,87,31,.12)}
     <div class="mopts" id="mopts">
       <h2 style="margin:0;font-size:16px" id="x-title">Export route video</h2>
       <div id="xname" style="color:var(--ink2)"></div>
+      <div class="xgrp only-all" id="x-regions" hidden>
+        <label for="x-area">Area
+          <select id="x-area"></select></label>
+        <label class="chk" for="x-follow" id="x-followrow"><input id="x-follow" type="checkbox" checked> Follow the action: the camera moves to each area in date order</label>
+        <div id="x-anames" class="anames" hidden></div>
+      </div>
       <div class="xgrp only-all" id="x-frame">
         <div style="font-size:12px;color:var(--ink2)">Map framing</div>
         <div class="prow"><button type="button" id="x-vreset">Fit all rides</button><button type="button" id="x-vmain">Use main map view</button></div>
@@ -888,11 +895,12 @@ function paint(c,w,h,k,ox,oy,dp,t,L,o){
   actx.lineCap='round';actx.lineJoin='round';
   var lw=Math.max(1.4,Math.max(2.2*dp,Math.min(5*dp,(k/dp)/2e5*dp))*S.width*hs);
   actx.lineWidth=lw;actx.strokeStyle='rgba(255,255,255,0.10)';
-  var N=world.length,D=N===1?1:Math.min(.5,Math.max(.05,4/N)),heads=[],cur=-1,begun=0,dsum=0,gsum=0,tsum=0;
-  for(var n=0;n<N;n++){
+  var M=o&&o.mask,N=M?M.N:world.length,D=(o&&o.D)||(N===1?1:Math.min(.5,Math.max(.05,4/N))),heads=[],cur=-1,begun=0,dsum=0,gsum=0,tsum=0;
+  for(var n=0;n<world.length;n++){
+    if(M&&!M.m[n])continue;
     var ow=world[n],pen=false,px=0,py=0,lim=ow.length,part=false,has=false;
-    if(t!==null){var st=N>1?(1-D)*rank[n]/(N-1):0,f=(t-st)/D;
-      if(f<=0)continue;if(rank[n]>cur)cur=rank[n];
+    if(t!==null){var rk=M?M.rank[n]:rank[n],st=N>1?(1-D)*rk/(N-1):0,f=(t-st)/D;
+      if(f<=0)continue;if(rk>cur)cur=rk;
       begun++;var ff=Math.min(1,f);dsum+=A[n].dist*ff;gsum+=A[n].gain*ff;tsum+=A[n].secs*ff;
       if(f<1){lim=Math.max(2,Math.floor(f*ow.length/2)*2);part=true}}
     actx.beginPath();
@@ -910,7 +918,7 @@ function paint(c,w,h,k,ox,oy,dp,t,L,o){
   if(t===null){for(var q=0;q<d.length;q+=4)if(d[q]>m)m=d[q];L.max=m}
   var res={cur:cur,begun:begun,dist:dsum,gsum:gsum,tsum:tsum};
   if(o&&o.measure)return res;
-  var LUT=(o&&o.dark)?lutD:lut,mm=t!==null?L.max:m,gain=(mm?255/Math.max(mm*.75,40):1)*S.intensity,out=L.img,od=out.data;
+  var LUT=(o&&o.dark)?lutD:lut,mm=t!==null?((o&&o.max)||L.max):m,gain=(mm?255/Math.max(mm*.75,40):1)*S.intensity,out=L.img,od=out.data;
   for(var p=0;p<d.length;p+=4){
     var v=d[p];if(!v){od[p+3]=0;continue}v=Math.min(255,v*gain)|0;var l=v*4;
     od[p]=LUT[l];od[p+1]=LUT[l+1];od[p+2]=LUT[l+2];od[p+3]=LUT[l+3];
@@ -1127,7 +1135,10 @@ var api={
   rampColor:function(u,div){var l=buildRamp(div);return l[Math.round(Math.max(0,Math.min(1,u))*63)]},
   // video export helpers (own canvas and layer, same drawing code)
   makeLayer:function(w,h,budget){var L=mkLayer();sizeLayer(L,w,h,budget);return L},
-  paint:paint,worldBounds:function(){return world.length?boundsOf(world):null},
+  paint:paint,worldBounds:function(list){if(!world.length)return null;
+    if(!list)return boundsOf(world);var o=list.map(function(i){return world[i]}).filter(Boolean);return o.length?boundsOf(o):null},
+  makeMask:function(list){var m=[],idx=list.slice().sort(function(a,b){return starts[a]-starts[b]||a-b}),rk=[];
+    list.forEach(function(i){m[i]=true});idx.forEach(function(ix,r){rk[ix]=r});return {m:m,rank:rk,N:list.length}},
   hasWorld:function(){return world.length>0},
   fitPts:function(P){var o=[];P.forEach(function(q){o.push(mx(q[1]),my(q[0]))});if(o.length){fitList([o]);sched()}},
   getView:function(){return {cx:view.cx,cy:view.cy,S:view.S,W:W,H:H}},
@@ -1801,10 +1812,12 @@ var FONT0=null;
 function drawBackdrop(P){
   var o=P.o;
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,P.W,P.H);
-  if(P.bg){
+  if(P.bg&&P.bgA!==0){
+    c.globalAlpha=P.bgA==null?1:P.bgA;
     c.drawImage(P.bg,0,0,P.W,P.H);c.fillStyle='rgba(0,0,0,'+(o.dim/100)+')';c.fillRect(0,0,P.W,P.H);
     var g=c.createLinearGradient(0,P.scrim.a,0,P.scrim.b);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.7)');
     c.fillStyle=g;c.fillRect(0,Math.min(P.scrim.a,P.scrim.b),P.W,Math.abs(P.scrim.b-P.scrim.a));
+    c.globalAlpha=1;
   }
 }
 // a row of up to four big numbers; items: {label,val,unit,wide}
@@ -1922,7 +1935,28 @@ function speedMap(P){
 function durVal(){var v=parseFloat($('x-dur').value);return isFinite(v)?Math.max(1,Math.min(600,v)):8}
 // ----- all-rides animation -----
 function ordList(){var A=T.acts(),st=A.map(function(a){return a.start?+a.start:Infinity});
-  return st.map(function(_,i){return i}).sort(function(a,b){return st[a]-st[b]||a-b})}
+  var ids=X.sub?X.sub.slice():st.map(function(_,i){return i});
+  return ids.sort(function(a,b){return st[a]-st[b]||a-b})}
+// ----- areas: rides grouped by where they start (about 50 km apart = a different area) -----
+var AREAKM=50,RK='trailheat-areas';
+function areaNames(){try{var o=JSON.parse(localStorage.getItem(RK)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+function areaKey(r){return r.lat.toFixed(1)+','+r.lon.toFixed(1)}
+function computeAreas(A){
+  var R=[],of=[];
+  A.forEach(function(a,i){
+    var p=null;for(var j=0;j<a.pts.length;j++)if(a.pts[j]){p=a.pts[j];break}
+    if(!p)return;
+    var best=null,bd=1e9;
+    R.forEach(function(r){var dy=(p[0]-r.lat)*111.2,dx=(p[1]-r.lon)*Math.cos(r.lat*Math.PI/180)*111.2,d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;best=r}});
+    if(best&&bd<=AREAKM){best.idx.push(i);var n=best.idx.length;best.lat+=(p[0]-best.lat)/n;best.lon+=(p[1]-best.lon)/n;best.m.push(i)}
+    else R.push({lat:p[0],lon:p[1],idx:[i],m:[i]});
+  });
+  R.sort(function(a,b){return b.idx.length-a.idx.length});
+  R.forEach(function(r,k){r.n=k+1;r.of=k;r.idx.forEach(function(i){of[i]=k})});
+  X.areaOf=of;return R}
+function areaName(r){var nm=areaNames()[areaKey(r)];return nm&&nm.trim()?nm.trim():'Area '+r.n}
+function areaPos(r){return Math.abs(r.lat).toFixed(2)+(r.lat<0?'\u00b0S ':'\u00b0N ')+Math.abs(r.lon).toFixed(2)+(r.lon<0?'\u00b0W':'\u00b0E')}
+function followOn(){return X.mode==='all'&&X.regs&&X.regs.length>1&&X.reg==='all'&&$('x-follow').checked}
 var ALLDEF={
   rides:{name:'Rides',label:'RIDES',unit:'',get:function(r){return String(r.begun)},wide:function(P){return String(P.n)}},
   dist:{name:'Distance',label:'DISTANCE',unit:'km',get:function(r){return r.dist.toFixed(0)},wide:function(P){return P.totalDist.toFixed(0)}},
@@ -1931,7 +1965,7 @@ var ALLDEF={
   date:{name:'Date',label:'DATE',unit:'',get:function(r,P){var a=r.cur>=0?T.acts()[P.ord[r.cur]]:null;return a&&a.start?a.start.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):''},wide:function(){return '88 Mar 8888'}}
 };
 function prepAll(W,H,o,fast){
-  var A=T.acts(),b=heat.worldBounds();if(!b)return null;
+  var A=X.sub?X.sub.map(function(i){return T.acts()[i]}):T.acts(),b=heat.worldBounds(X.sub);if(!b)return null;
   var u=Math.min(W,H)/1080,padX=Math.round(W*.07),statH=o.stats.length?Math.round(190*u):0,edge=Math.round(Math.min(H,W*1.78)*.07),gap=Math.round(50*u);
   var ra=o.pos==='top'?{x:padX,y:edge+statH+gap,w:W-2*padX,h:H-(edge+statH+gap)-edge}:{x:padX,y:edge,w:W-2*padX,h:H-2*edge-statH-gap},
       bw=Math.max(b[2]-b[0],1e-6),bh=Math.max(b[3]-b[1],1e-6),k=Math.min(ra.w/bw,ra.h/bh,2.5e7),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,
@@ -1941,15 +1975,69 @@ function prepAll(W,H,o,fast){
   if(X.vauto||!X.vw)X.vw={cx:(W/2-fox)/fk,cy:(H/2-foy)/fk,s:fk/mn};
   if(!X.vauto){k=X.vw.s*mn}
   var P={W:W,H:H,u:u,padX:padX,o:o,k:k,ox:X.vauto?fox:W/2-X.vw.cx*k,oy:X.vauto?foy:H/2-X.vw.cy*k,dp:Math.min(W,H)/720,L:X.L,bg:null,
-    sy:o.pos==='top'?edge:H-edge-statH,ord:ordList(),n:A.length,
+    sy:o.pos==='top'?edge:H-edge-statH,ord:ordList(),n:A.length,fast:!!fast,
     totalDist:A.reduce(function(s,a){return s+a.dist},0),totalSecs:A.reduce(function(s,a){return s+a.secs},0),totalGain:A.reduce(function(s,a){return s+a.gain},0)};
   P.scrim=o.pos==='top'?{a:edge+statH+gap*.5+40*u,b:0}:{a:P.sy-60*u,b:H};
-  if(!fast)heat.paint(null,W,H,P.k,P.ox,P.oy,P.dp,null,P.L,{measure:true});
+  if(o.follow&&X.regs)buildFollow(P,ra);
+  else if(!fast)heat.paint(null,W,H,P.k,P.ox,P.oy,P.dp,null,P.L,{measure:true,mask:X.mask});
   return P;
 }
+// camera that follows the rides from area to area. Stints are runs of consecutive rides (by date) in one area.
+function fitRect(b,ra){var bw=Math.max(b[2]-b[0],1e-6),bh=Math.max(b[3]-b[1],1e-6),k=Math.min(ra.w/bw,ra.h/bh,2.5e7),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+  return {k:k,ox:ra.x+ra.w/2-cx*k,oy:ra.y+ra.h/2-cy*k}}
+function buildFollow(P,ra){
+  var W=P.W,H=P.H,F={rv:[],stints:[],hops:[],ease:EASE[P.o.ease]||EASE.linear,playDur:P.o.dur},rvOf={},N=P.n,last=-1;
+  var D=1/N; // no overlap between rides, so the camera never leaves a ride half drawn
+  F.D=D;
+  function stAt(r){return N>1?(1-D)*r/(N-1):0}
+  function view(ai){
+    if(rvOf[ai])return rvOf[ai];
+    var ar=X.regs[ai],b=heat.worldBounds(ar.idx)||heat.worldBounds(),f=fitRect(b,ra),v={reg:ai,k:f.k,ox:f.ox,oy:f.oy,cx:(W/2-f.ox)/f.k,cy:(H/2-f.oy)/f.k,max:0,b:b,bg:null};
+    rvOf[ai]=v;F.rv.push(v);return v}
+  P.ord.forEach(function(ix,r){
+    var ai=X.areaOf[ix];if(ai===undefined)ai=last>=0?last:0;
+    if(ai!==last){F.stints.push({reg:ai,v:view(ai),r0:r,r1:r});last=ai}else F.stints[F.stints.length-1].r1=r});
+  if(!F.stints.length){var v0=view(0);F.stints.push({reg:0,v:v0,r0:0,r1:0})}
+  F.stints.forEach(function(s,j){
+    if(j===0)return;var A=F.stints[j-1].v,B=s.v,ub=[Math.min(A.b[0],B.b[0]),Math.min(A.b[1],B.b[1]),Math.max(A.b[2],B.b[2]),Math.max(A.b[3],B.b[3])],
+      fu=fitRect(ub,ra),arch=Math.min(0,Math.log(fu.k)-(Math.log(A.k)+Math.log(B.k))/2),th=Math.min(1,stAt(F.stints[j-1].r1)+D),lo=0,hi=1;
+    for(var q=0;q<40;q++){var mid=(lo+hi)/2;if(F.ease(mid)>=th)hi=mid;else lo=mid}
+    F.hops.push({at:th>=1?1:hi,arch:arch})});
+  var n=F.hops.length,hs=Math.min(1.5,Math.max(.7,P.o.dur*.1));if(n*hs>P.o.dur)hs=Math.max(.5,P.o.dur/n);
+  F.hopS=hs;F.eff=P.o.dur+n*hs;P.fol=F;
+  var v0=F.stints[0].v;P.k=v0.k;P.ox=v0.ox;P.oy=v0.oy;
+  if(!P.fast)F.rv.forEach(function(v){heat.paint(null,W,H,v.k,v.ox,v.oy,P.dp,null,P.L,{measure:true,mask:heat.makeMask(X.regs[v.reg].idx)});v.max=P.L.max});
+}
+function folState(F,u,still){
+  if(still){var s0=F.stints[0];return {t:1,v:s0.v,bg:s0.v.bg,bgA:1,reg:s0.reg}}
+  var n=F.hops.length,hs=F.hopS,pt=-1,hop=null,seg=n,j;
+  for(j=0;j<n;j++){var s1=F.hops[j].at*F.playDur+j*hs;
+    if(u<s1){pt=u-j*hs;seg=j;break}
+    if(u<s1+hs){pt=F.hops[j].at*F.playDur;hop={j:j,q:(u-s1)/hs};seg=j;break}}
+  if(pt<0)pt=u-n*hs;
+  var t=F.ease(Math.max(0,Math.min(1,pt/F.playDur))),S0=F.stints[seg],A=S0.v;
+  if(!hop)return {t:t,v:A,bg:A.bg,bgA:1,reg:S0.reg};
+  var B=F.stints[hop.j+1].v,q=hop.q,e=q*q*(3-2*q),lg=Math.log,k=Math.exp(lg(A.k)+(lg(B.k)-lg(A.k))*e+F.hops[hop.j].arch*Math.sin(Math.PI*q)),
+      cx=A.cx+(B.cx-A.cx)*e,cy=A.cy+(B.cy-A.cy)*e,W=X.P2?X.P2.W:0,H=X.P2?X.P2.H:0;
+  var bg=null,bgA=0;if(q<.35){bg=A.bg;bgA=1-q/.35}else if(q>.65){bg=B.bg;bgA=(q-.65)/.35}
+  return {t:t,v:{k:k,ox:W/2-cx*k,oy:H/2-cy*k,max:A.max+(B.max-A.max)*e},bg:bg,bgA:bgA,reg:q<.5?A.reg:B.reg}}
+function drawAreaLabel(P,name){
+  var u=P.u,y=P.o.pos==='top'?P.H-P.H*.07-10*u:Math.round(Math.min(P.H,P.W*1.78)*.07)+34*u;
+  c.save();c.textAlign='center';c.textBaseline='alphabetic';c.font='700 '+(36*u)+'px '+FONT;
+  if('letterSpacing' in c)c.letterSpacing=(3*u)+'px';
+  c.shadowColor='rgba(0,0,0,.8)';c.shadowBlur=10*u;c.fillStyle='rgba(255,255,255,.92)';
+  c.fillText(name.toUpperCase(),P.W/2,y);c.restore()}
+function drawAllFol(P,u,still){
+  var o=P.o,F=P.fol,st=folState(F,u,still);
+  P.bg=st.bg;P.bgA=st.bgA;drawBackdrop(P);
+  var r=heat.paint(c,P.W,P.H,st.v.k,st.v.ox,st.v.oy,P.dp,Math.max(0,Math.min(1,st.t)),P.L,{dark:true,max:st.v.max,D:F.D});
+  var items=o.stats.map(function(id){var d=ALLDEF[id];return {label:d.label,val:d.get(r,P),unit:d.unit,wide:d.wide(P)}});
+  drawStats(P,items,P.sy);
+  drawAreaLabel(P,areaName(X.regs[st.reg]))}
 function drawAll(P,t){
+  if(P.fol)return drawAllFol(P,0,true);
   var o=P.o;drawBackdrop(P);
-  var r=heat.paint(c,P.W,P.H,P.k,P.ox,P.oy,P.dp,Math.max(0,Math.min(1,t)),P.L,{dark:true});
+  var r=heat.paint(c,P.W,P.H,P.k,P.ox,P.oy,P.dp,Math.max(0,Math.min(1,t)),P.L,{dark:true,mask:X.mask});
   var items=o.stats.map(function(id){var d=ALLDEF[id];return {label:d.label,val:d.get(r,P),unit:d.unit,wide:d.wide(P)}});
   drawStats(P,items,P.sy);
 }
@@ -1959,12 +2047,13 @@ var SINGLEIDS=['dist','mov','gain','spd','hr','pwr','cad'],ALLIDS=['rides','dist
 function checkedStats(){var out=[];[].forEach.call($('x-stats').querySelectorAll('input'),function(i){if(i.checked&&!i.disabled||i.checked&&i.disabled&&false)out.push(i.value)});return out.slice(0,4)}
 function opts(){var sz=$('x-size').value.split('x'),bg=$('x-bg').value;
   return {W:+sz[0],H:+sz[1],pos:$('x-pos').value,dur:durVal(),col:$('x-col').value,ease:$('x-ease').value,graph:$('x-graph').checked,
-    engine:$('x-engine').value,look:$('x-look').value,colby:$('x-colby').value,bg:bg,dim:+$('x-dim').value,stats:checkedStats()}}
+    follow:followOn(),engine:$('x-engine').value,look:$('x-look').value,colby:$('x-colby').value,bg:bg,dim:+$('x-dim').value,stats:checkedStats()}}
 function setStatus(t){$('x-status').textContent=t}
 function setAspect(W,H){var m=$('xcv').parentNode;m.style.setProperty('--ar',W+'/'+H);m.style.setProperty('--arn',String(W/H))}
 function bgKey(o,P){return [X.mode,o.bg,o.W,o.H,o.pos,o.stats.length?1:0,o.graph?1:0,Math.round(P.k),Math.round(P.ox),Math.round(P.oy)].join('|')}
 function wantBg(o,P){
   if(o.bg==='black'||!heat.exportMap){P.bg=null;return Promise.resolve()}
+  if(P.fol)return wantBgFol(o,P);
   var key=bgKey(o,P);
   if(X.bgKey===key){P.bg=X.bgC;return X.bgP||Promise.resolve()}
   X.bgKey=key;X.bgC=null;
@@ -1980,6 +2069,21 @@ function wantBg(o,P){
   });
   return X.bgP;
 }
+function wantBgFol(o,P){
+  var F=P.fol,key=bgKey(o,P)+'|F|'+F.rv.map(function(v){return v.reg+':'+Math.round(v.k)+','+Math.round(v.ox)+','+Math.round(v.oy)}).join(';');
+  if(X.bgKey===key&&X.bgFol){F.rv.forEach(function(v,i){v.bg=X.bgFol[i]||null});return X.bgP||Promise.resolve()}
+  X.bgKey=key;X.bgFol=[];F.rv.forEach(function(v){v.bg=null});
+  var tok=++X.bgTok,fails=0,chain=Promise.resolve();
+  F.rv.forEach(function(v,i){chain=chain.then(function(){
+    if(tok!==X.bgTok)return;
+    setStatus('Loading map '+(i+1)+' of '+F.rv.length+'...');
+    return heat.exportMap(o.W,o.H,v.k,v.ox,v.oy,o.bg==='map0'?0:1,o.bg==='map2').then(function(r){
+      if(tok!==X.bgTok)return;if(!r){fails++;return}v.bg=r.canvas;X.bgFol[i]=r.canvas})})});
+  X.bgP=chain.then(function(){
+    if(tok!==X.bgTok)return;X.bgP=null;
+    setStatus(fails?'Could not load map tiles for '+fails+' of '+F.rv.length+' areas (offline, or the tile server refused). Those will be black.':'');
+    if(!X.running)redrawStill()});
+  return X.bgP}
 function redrawStill(){if(X.mode==='all'){if(X.P2)drawAll(X.P2,1)}else if(X.P)drawFrame(X.P,1)}
 function fastLayout(){
   if(X.mode!=='all'||!T.acts().length)return;
@@ -1989,7 +2093,8 @@ function layout(){
   if(X.mode==='all'&&!T.acts().length)return;
   if(X.mode==='single'&&!X.a)return;
   cv.width=o.W;cv.height=o.H;setAspect(o.W,o.H);
-  if(X.mode==='all'){X.P2=prepAll(o.W,o.H,o);if(!X.P2)return;X.P2.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P2))?X.bgC:null;drawAll(X.P2,1);wantBg(o,X.P2)}
+  if(X.mode==='all'){X.P2=prepAll(o.W,o.H,o);if(!X.P2)return;if(X.P2.fol){wantBg(o,X.P2);drawAll(X.P2,1)}
+    else{X.P2.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P2))?X.bgC:null;drawAll(X.P2,1);wantBg(o,X.P2)}}
   else{X.P=prep(X.a,o.W,o.H,o);X.P.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P))?X.bgC:null;drawFrame(X.P,1);wantBg(o,X.P)}
   if(o.bg==='black'){X.bgKey='';X.bgC=null;setStatus('')}
 }
@@ -2124,6 +2229,7 @@ function run(record){
   X.running=true;$('x-prev').disabled=true;$('x-rec').disabled=true;
   var o=opts(),hold=1.5,rec=null,chunks=[],mime='',ease=EASE[o.ease]||EASE.linear,recT0=0,all=X.mode==='all';
   if(o.ease==='speed'&&!all){var sm=speedMap(Pm);if(sm)ease=sm;else{ease=EASE.linear;setStatus('This ride has no usable timestamps, so linear is used.')}}
+  if(all&&Pm.fol){o.dur=Pm.fol.eff;ease=EASE.linear}
   var ready=(X.bgP||Promise.resolve());
   ready.then(function(){
     Pm=all?X.P2:X.P;
@@ -2131,7 +2237,7 @@ function run(record){
     if(!X.running)return;
     go();
   });
-  function frame(p){if(all)drawAll(Pm,p);else drawFrame(Pm,p)}
+  function frame(p){if(all&&Pm.fol)drawAllFol(Pm,p*Pm.fol.eff,false);else if(all)drawAll(Pm,p);else drawFrame(Pm,p)}
   function go(){
   if(record){
     if(CAN_FRAMES&&o.engine==='frames'){
@@ -2213,7 +2319,7 @@ function openCommon(mode){
 var PKEY='trailheat-presets',presets=[];
 try{presets=JSON.parse(localStorage.getItem(PKEY)||'[]');if(!Array.isArray(presets))presets=[]}catch(e){presets=[]}
 function savePresets(){try{localStorage.setItem(PKEY,JSON.stringify(presets));return true}catch(e){setStatus('This browser would not save the preset.');return false}}
-function capture(){var o=opts();return {mode:X.mode,bg:o.bg,dim:o.dim,look:o.look,colby:o.colby,col:o.col,stats:o.stats,graph:o.graph,ease:o.ease,size:$('x-size').value,pos:o.pos,engine:o.engine,dur:o.dur}}
+function capture(){var o=opts();return {follow:$('x-follow').checked,mode:X.mode,bg:o.bg,dim:o.dim,look:o.look,colby:o.colby,col:o.col,stats:o.stats,graph:o.graph,ease:o.ease,size:$('x-size').value,pos:o.pos,engine:o.engine,dur:o.dur}}
 function listPresets(pick){
   var sel=$('x-preset'),h='<option value="">Choose a saved preset...</option>';
   presets.forEach(function(p){if(p.mode===X.mode)h+='<option value="'+F.esc(p.name)+'">'+F.esc(p.name)+'</option>'});
@@ -2226,6 +2332,7 @@ function applyPreset(p){
   $('x-col').value=p.col;$('x-graph').checked=!!p.graph;setOpt('x-ease',p.ease);setOpt('x-size',p.size);setOpt('x-pos',p.pos);
   if(CAN_FRAMES)setOpt('x-engine',p.engine);
   if(p.dur>=1)$('x-dur').value=p.dur;
+  if(typeof p.follow==='boolean'&&X.mode==='all'){$('x-follow').checked=p.follow;updateAreaUI()}
   var inputs=[].slice.call($('x-stats').querySelectorAll('input')),n=0;
   inputs.forEach(function(i){i.checked=false;i.disabled=false});
   (p.stats||[]).forEach(function(id){var i=$('xs-'+id);if(i&&!i.closest('label').hidden&&n<4){i.checked=true;n++}});
@@ -2250,7 +2357,7 @@ $('x-pre-del').onclick=function(){
 function open(i){
   var a=T.acts()[i];if(!a)return;
   var pz=heat.privacy()/1000;if(pz&&a.dist<2*pz+.05){T.msg('This ride is shorter than the hidden start and end zones, so there is nothing to show. Lower the hidden distance in Adjust to export it.');return}
-  X.a=a;
+  X.a=a;X.sub=null;X.mask=null;X.regs=null;X.reg='all';
   $('x-title').textContent='Export route video';
   $('xname').textContent=a.name+' · '+F.fmt(a.dist,1)+' km';
   $('x-col').value=toHex(heat.palettes[heat.settings.palette].r[3][1]);
@@ -2262,16 +2369,43 @@ function open(i){
 }
 function openAll(){
   var A=T.acts();if(!A.length)return;
-  X.a=null;
+  X.a=null;X.sub=null;X.mask=null;X.reg='all';X.regs=computeAreas(A);
   $('x-title').textContent='Export animation video';
-  $('xname').textContent='All '+A.length+' rides, drawn in date order'+(heat.hasTiles?'':'');
+  buildAreaUI(A);
   $('x-dur').value=Math.round(Math.min(30,Math.max(8,5+A.length*.25)));
-  openCommon('all');buildStats(null);listPresets('');layout();
+  openCommon('all');updateAreaUI();buildStats(null);listPresets('');layout();
 }
+function buildAreaUI(A){
+  var R=X.regs,g=$('x-regions'),h='<option value="all">All areas ('+A.length+' rides)</option>';
+  g.hidden=R.length<2;
+  R.forEach(function(r,i){h+='<option value="'+i+'">'+F.esc(areaName(r))+' - '+r.idx.length+' rides ('+areaPos(r)+')</option>'});
+  $('x-area').innerHTML=h;$('x-area').value='all';
+  var nm=areaNames(),rows='';
+  R.slice(0,12).forEach(function(r,i){rows+='<label for="x-an'+i+'" class="arow"><span>'+r.idx.length+' rides, '+areaPos(r)+'</span><input id="x-an'+i+'" data-i="'+i+'" type="text" maxlength="28" placeholder="Area '+r.n+'" value="'+F.esc(nm[areaKey(r)]||'')+'"></label>'});
+  $('x-anames').innerHTML=rows;
+  updateAreaUI();
+}
+function updateAreaUI(){
+  var A=T.acts(),R=X.regs||[],multi=R.length>1,all=X.reg==='all',fol=followOn();
+  $('x-followrow').hidden=!(multi&&all);$('x-anames').hidden=!fol;$('x-frame').hidden=fol;
+  $('xname').textContent=all?('All '+A.length+' rides, drawn in date order'):((X.sub?X.sub.length:0)+' of '+A.length+' rides, in '+areaName(R[+X.reg])+', drawn in date order');
+}
+$('x-area').addEventListener('change',function(){
+  if(X.running||X.mode!=='all')return;
+  var v=this.value;X.reg=v;
+  if(v==='all'){X.sub=null;X.mask=null}else{var r=X.regs[+v];X.sub=r.idx.slice();X.mask=heat.makeMask(X.sub)}
+  X.vauto=true;X.vw=null;X.bgKey='';X.bgC=null;updateAreaUI();resetOutput();layout()});
+$('x-follow').addEventListener('change',function(){if(X.running)return;X.bgKey='';X.vauto=true;X.vw=null;updateAreaUI();resetOutput();layout()});
+$('x-anames').addEventListener('input',function(e){
+  var i=e.target.getAttribute&&e.target.getAttribute('data-i');if(i===null||i===undefined)return;
+  var nm=areaNames(),r=X.regs[+i];nm[areaKey(r)]=e.target.value;
+  try{localStorage.setItem(RK,JSON.stringify(nm))}catch(x){}
+  var o=$('x-area').options[+i+1];if(o)o.textContent=areaName(r)+' - '+r.idx.length+' rides ('+areaPos(r)+')';
+  if(!X.running)redrawStill()});
 // pan and zoom the map in the all-rides preview
 (function(){
   var pts={},lastD=0,raf=0,debounce=0,box=cv.parentNode;
-  function active(){return X.mode==='all'&&!X.running&&!cv.hidden}
+  function active(){return X.mode==='all'&&!X.running&&!cv.hidden&&!(X.P2&&X.P2.fol)}
   function scale(){var r=cv.getBoundingClientRect();return {r:r,f:cv.width/Math.max(1,r.width)}}
   function kNow(){return X.vw.s*Math.min(cv.width,cv.height)}
   function changed(){
@@ -2302,7 +2436,7 @@ function openAll(){
     X.vw={cx:v.cx,cy:v.cy,s:v.S/Math.min(v.W,v.H)};X.vauto=false;resetOutput();layout()};
   X.syncPan=function(){box.classList.toggle('pan',X.mode==='all')};
 })();
-function close(){stopRun();resetOutput();X.bgTok++;$('xmodal').classList.remove('on');document.body.classList.remove('modalopen')}
+function close(){X.sub=null;X.mask=null;stopRun();resetOutput();X.bgTok++;$('xmodal').classList.remove('on');document.body.classList.remove('modalopen')}
 $('x-dur').addEventListener('change',function(){this.value=durVal()});
 function relayout(){if(!X.running){resetOutput();layout()}}
 ['x-size','x-pos','x-col','x-graph','x-look','x-colby'].forEach(function(id){$(id).addEventListener('input',relayout)});
