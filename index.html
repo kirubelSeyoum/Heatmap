@@ -192,6 +192,8 @@ body.modalopen{overflow:hidden}
 .prow[hidden]{display:none}
 .prow input[type=text]{flex:1 1 140px;min-width:0;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:6px;padding:6px}
 .mopts.all .only-single{display:none}
+.mopts.wrapped .hide-w{display:none}
+.mopts:not(.wrapped) .only-w{display:none}
 .mopts:not(.all) .only-all{display:none}
 .mpre.pan canvas{cursor:grab;touch-action:none}
 .mpre.pan.grabbing canvas{cursor:grabbing}
@@ -305,7 +307,7 @@ tr.row.on td{background:rgba(217,87,31,.12)}
       <div class="row" style="display:flex;gap:6px;margin-top:12px"><button id="s-reset" type="button">Reset</button><button id="s-close" type="button">Close</button></div>
     </div>
     <div class="panel detail" id="detail" aria-live="polite"></div>
-    <div class="animbar"><button id="play" type="button">Play animation</button><button id="anim-export" type="button">Export video</button><span id="anim"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Animation position"><span id="adate"></span></span></div>
+    <div class="animbar"><button id="play" type="button">Play animation</button><button id="anim-export" type="button">Export video</button><button id="wrapped" type="button">Wrapped</button><span id="anim"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Animation position"><span id="adate"></span></span></div>
     <div class="mapctl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button><button id="fit" aria-label="Fit all tracks">Fit</button><button id="basemap" aria-label="Toggle street map">Map: Dark</button><button id="fs" aria-label="Full screen map">Full screen</button><button id="cfg" aria-label="Adjust heat map">Adjust</button><button id="segbtn" aria-label="Create a segment">+ Segment</button></div>
     <div class="maplabel"><span>Less traveled</span><span class="ramp"></span><span>More traveled</span><span id="maptag"></span><span id="credit"></span></div>
   </div>
@@ -329,7 +331,7 @@ tr.row.on td{background:rgba(217,87,31,.12)}
         <li><b>Get your rides.</b> Strava: Settings, My Account, Download or Delete Your Account, then Request Your Archive. You get an email with a zip; unzip it. Garmin and others: export the original files (FIT, TCX or GPX) from your account.</li>
         <li><b>Add them.</b> Press <i>Add folder</i> and choose the unzipped Strava folder (it includes <i>activities</i> and <i>activities.csv</i>), or <i>Add activity files</i> for individual files. GPX, TCX and FIT work, also as .gz. Nothing is uploaded, and rides are saved on this device.</li>
         <li><b>Explore.</b> Click a ride on the map for its stats, and colour it by speed, gradient, heart rate or power. Use <i>Period</i> to look at one year. In <i>Adjust</i>, change colours, the map style and privacy: the first and last 200 m of every ride are hidden by default.</li>
-        <li><b>Time and share.</b> Select a ride and press <i>Make segment</i> to track your times on a stretch of road. Use <i>Play animation</i> then <i>Export video</i> to make a vertical clip of one ride or all of them.</li>
+        <li><b>Time and share.</b> Select a ride and press <i>Make segment</i> to track your times on a stretch of road. Use <i>Play animation</i> then <i>Export video</i> to make a vertical clip of one ride or all of them. Press <i>Wrapped</i> for a year in review video.</li>
       </ol>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button id="g-start" type="button" class="primary">Start exploring</button><span class="sub" style="align-self:center;margin:0">You can reopen this from the Guide button.</span></div>
     </div>
@@ -348,8 +350,14 @@ tr.row.on td{background:rgba(217,87,31,.12)}
     <div class="mopts" id="mopts">
       <h2 style="margin:0;font-size:16px" id="x-title">Export route video</h2>
       <div id="xname" style="color:var(--ink2)"></div>
+      <div class="xgrp only-w" id="x-wrap">
+        <label for="w-year">Year
+          <select id="w-year"></select></label>
+        <fieldset class="xstats"><legend>Scenes</legend><div id="w-scenes"></div></fieldset>
+        <p class="dnote" style="margin:0">A year in review as one vertical video: your totals, records and habits, then every route you rode that year.</p>
+      </div>
       <div class="xgrp only-all" id="x-regions" hidden>
-        <label for="x-area">Area
+        <label for="x-area" class="hide-w">Area
           <select id="x-area"></select></label>
         <label class="chk" for="x-follow" id="x-followrow"><input id="x-follow" type="checkbox" checked> Follow the action: the camera moves to each area in date order</label>
         <div id="x-anames" class="anames" hidden></div>
@@ -359,7 +367,7 @@ tr.row.on td{background:rgba(217,87,31,.12)}
         <div class="prow"><button type="button" id="x-vreset">Fit all rides</button><button type="button" id="x-vmain">Use main map view</button></div>
         <p class="dnote" style="margin:0">Drag the preview to pan. Scroll or pinch to zoom.</p>
       </div>
-      <div class="xgrp" id="x-presets">
+      <div class="xgrp hide-w" id="x-presets">
         <label for="x-preset">Presets
           <select id="x-preset"><option value="">Choose a saved preset...</option></select></label>
         <div class="prow"><button type="button" id="x-pre-save">Save current settings...</button><button type="button" id="x-pre-del" disabled>Delete preset</button></div>
@@ -381,7 +389,7 @@ tr.row.on td{background:rgba(217,87,31,.12)}
         <label class="chk" for="x-graph"><input id="x-graph" type="checkbox" checked> Show elevation graph</label>
       </div>
       <div class="xgrp">
-        <label for="x-dur">Animation length (seconds)
+        <label for="x-dur"><span id="x-durt">Animation length (seconds)</span>
           <input id="x-dur" type="number" min="1" max="600" step="any" value="8" inputmode="decimal"></label>
         <label for="x-ease">Easing
           <select id="x-ease"><option value="linear">Linear (constant pace)</option><option value="smooth" selected>Smooth (slow start and end)</option><option value="in">Ease in (starts slow)</option><option value="out">Ease out (ends slow)</option><option value="dramatic">Dramatic (long pause, fast middle)</option><option value="speed" class="only-single">Real speed (follows your pace, stops skipped)</option></select></label>
@@ -398,7 +406,7 @@ tr.row.on td{background:rgba(217,87,31,.12)}
 </div>
 <div class="tip" id="tip"></div>
 <script>
-window.__STANDALONE=true;window.__PWA=true;</script>
+window.__STANDALONE=true;window.__PWA=true;window.__NOTILES=false;</script>
 <script>
 (function(){
 var $=function(id){return document.getElementById(id)};
@@ -1173,6 +1181,7 @@ api.exportMap=function(w,h,k,ox,oy,pidx,dark){
   });
 };
 
+if(window.__NOTILES){api.hasTiles=false;api.exportMap=null;api.setBasemap=null;api.mapProviders=null;showMap=false;drawTiles=null;var bb=$('basemap');if(bb)bb.style.display='none';var cr=$('credit');if(cr)cr.innerHTML=''}
 window.__heat=api;
 })();
 </script>
@@ -1707,6 +1716,304 @@ T.loadSaved().then(function(list){
 </script>
 <script>
 (function(){
+// Wrapped: year-in-review scenes drawn straight onto a canvas. compute() gathers the numbers, draw() paints one scene at a local time.
+var MON=['January','February','March','April','May','June','July','August','September','October','November','December'],
+    MS=['J','F','M','A','M','J','J','A','S','O','N','D'],
+    DOW=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],DS=['M','T','W','T','F','S','S'],
+    FONT='system-ui,-apple-system,"Segoe UI",sans-serif',EARTH=40075;
+var DIST_REF=[['a marathon',42.195],['London to Paris',344],['Nairobi to Mombasa',485],['Land\u2019s End to John o\u2019 Groats',1400],['Lisbon to Moscow',3900],['coast to coast across the USA',4500],['the whole way around the Earth',EARTH]];
+var CLIMB_REF=[['the Eiffel Tower',330],['the Burj Khalifa',828],['Mont Blanc',4808],['Kilimanjaro',5895],['Mount Everest',8849]];
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function prog(lt,a,d){return clamp((lt-a)/d,0,1)}
+function eo(x){return 1-Math.pow(1-x,3)}
+function eio(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}
+function pop(x){var c1=1.70158,c3=c1+1;return x<=0?0:x>=1?1:1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)}
+function rgba(hex,a){var h=(hex||'#ff7a30').replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c}).join('');
+  return 'rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+a+')'}
+function lighten(hex,f){var h=(hex||'#ff7a30').replace('#','');if(h.length===3)h=h.split('').map(function(c){return c+c}).join('');
+  var r=[0,2,4].map(function(i){var v=parseInt(h.slice(i,i+2),16);return Math.round(v+(255-v)*f)});return 'rgb('+r.join(',')+')'}
+function num(n,d){return Number(n).toLocaleString(undefined,{maximumFractionDigits:d||0,minimumFractionDigits:d||0})}
+function dayIdx(d){return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
+function dateStr(d,withYear){return d.toLocaleDateString(undefined,withYear?{day:'numeric',month:'short',year:'numeric'}:{day:'numeric',month:'long'})}
+function cleanName(n){n=String(n||'').replace(/\.(gpx|fit|tcx)(\.gz)?$/i,'').replace(/\.gz$/i,'').trim();
+  if(!n||/^[\d_\-\s.]+$/.test(n)||n.length>34)return '';return n}
+function pickRef(list,v){var best=null;list.forEach(function(r){if(r[1]<=v)best=r});return best}
+function times(x){return x<10?x.toFixed(1).replace(/\.0$/,''):String(Math.round(x))}
+
+// trace of one ride, first and last privM metres left off, thinned to a few hundred points, in 0..1 box coordinates
+function traceOf(a,privM){
+  var pd=privM/1000,pts=[],lo=pd,hi=a.dist-pd,i;
+  for(i=0;i<a.pts.length;i++){var p=a.pts[i];
+    if(!p||a.cum[i]<lo||a.cum[i]>hi){if(pts.length&&pts[pts.length-1])pts.push(null);continue}
+    pts.push(p)}
+  var good=pts.filter(Boolean);if(good.length<2)return null;
+  var step=Math.max(1,Math.floor(good.length/500)),out=[],k=0;
+  pts.forEach(function(p){if(!p){if(out.length&&out[out.length-1])out.push(null);k=0;return}if(k++%step===0)out.push(p)});
+  var la0=1e9,la1=-1e9,lo0=1e9,lo1=-1e9;
+  good.forEach(function(p){if(p[0]<la0)la0=p[0];if(p[0]>la1)la1=p[0];if(p[1]<lo0)lo0=p[1];if(p[1]>lo1)lo1=p[1]});
+  var cl=Math.cos((la0+la1)/2*Math.PI/180),w=Math.max((lo1-lo0)*cl,1e-9),h=Math.max(la1-la0,1e-9),sc=Math.max(w,h);
+  var ar=w/h;
+  return {ar:ar,pts:out.map(function(p){return p?[((p[1]-lo0)*cl-(w<h?-(h-w)/2:0))/sc,1-((p[0]-la0)+(h<w?(w-h)/2:0))/sc]:null}),w:w/sc,h:h/sc}
+}
+
+function compute(all,year,privM){
+  var rides=all.filter(function(a){return a.start&&a.start.getFullYear()===year});
+  if(!rides.length)return null;
+  var prev=all.filter(function(a){return a.start&&a.start.getFullYear()===year-1});
+  var D={year:year,n:rides.length,dist:0,secs:0,gain:0,month:[],monthN:[],dow:[],dowKm:[],tod:{morning:0,afternoon:0,evening:0,night:0}},i;
+  for(i=0;i<12;i++){D.month.push(0);D.monthN.push(0)}
+  for(i=0;i<7;i++){D.dow.push(0);D.dowKm.push(0)}
+  var days={},longest=null,climber=null,fast=null,quick=null,first=null,last=null;
+  rides.forEach(function(a){
+    D.dist+=a.dist;D.secs+=a.secs;D.gain+=a.gain;
+    var m=a.start.getMonth();D.month[m]+=a.dist;D.monthN[m]++;
+    var w=(a.start.getDay()+6)%7;D.dow[w]++;D.dowKm[w]+=a.dist;
+    var h=a.start.getHours();D.tod[h>=5&&h<12?'morning':h>=12&&h<17?'afternoon':h>=17&&h<22?'evening':'night']++;
+    var di=dayIdx(a.start);days[di]=(days[di]||0)+a.dist;
+    if(!longest||a.dist>longest.dist)longest=a;
+    if(!climber||a.gain>climber.gain)climber=a;
+    if(a.maxSpeed&&(!fast||a.maxSpeed>fast.maxSpeed))fast=a;
+    if(a.dist>=10&&a.secs>0){var v=a.dist/(a.secs/3600);if(v<=70&&(!quick||v>quick.v))quick={a:a,v:v}}
+    if(!first||a.start<first)first=a.start;if(!last||a.start>last)last=a.start});
+  D.first=first;D.last=last;
+  D.activeDays=Object.keys(days).length;
+  var idx=Object.keys(days).map(Number).sort(function(a,b){return a-b}),run=0,best=0,bs=0,be=0,rs=0;
+  idx.forEach(function(d,k){if(k&&d===idx[k-1]+1)run++;else{run=1;rs=d}if(run>best){best=run;bs=rs;be=d}});
+  D.streak=best;D.streakFrom=new Date(bs*864e5+12*36e5);D.streakTo=new Date(be*864e5+12*36e5);D.streakIdx=[bs,be];
+  var jan1=new Date(year,0,1),off=(jan1.getDay()+6)%7,nd=(year%4===0&&(year%100!==0||year%400===0))?366:365,dayKm=[],j0=dayIdx(jan1);
+  for(i=0;i<nd;i++)dayKm.push(days[j0+i]||0);
+  D.cal={off:off,days:nd,km:dayKm,j0:j0,cols:Math.ceil((nd+off)/7)};
+  var sorted=dayKm.filter(function(v){return v>0}).sort(function(a,b){return a-b});D.cal.ref=sorted.length?sorted[Math.floor(sorted.length*.85)]||sorted[sorted.length-1]:1;
+  var bm=0;D.month.forEach(function(v,m){if(v>D.month[bm])bm=m});D.bestMonth=bm;
+  var bd=0;D.dow.forEach(function(v,d){if(v>D.dow[bd]||(v===D.dow[bd]&&D.dowKm[d]>D.dowKm[bd]))bd=d});D.bestDow=bd;
+  var tb='morning';Object.keys(D.tod).forEach(function(k){if(D.tod[k]>D.tod[tb])tb=k});D.todBest=tb;D.todPct=Math.round(D.tod[tb]/D.n*100);
+  D.longest={dist:longest.dist,date:longest.start,name:cleanName(longest.name),trace:traceOf(longest,privM||0)};
+  D.climber={gain:climber.gain,date:climber.start,dist:climber.dist};
+  D.fast=fast?{v:fast.maxSpeed,date:fast.start}:null;
+  D.quick=quick?{v:quick.v,date:quick.a.start,dist:quick.a.dist}:null;
+  D.avgSpeed=D.secs>0?D.dist/(D.secs/3600):0;
+  D.avgRide=D.dist/D.n;
+  D.prevDist=prev.reduce(function(s,a){return s+a.dist},0);
+  D.areas=null;
+  return D}
+
+// scene catalogue: id, label for the dialog, seconds
+var SCENES=[
+  {id:'intro',name:'Intro',dur:3.4},
+  {id:'dist',name:'Distance',dur:4},
+  {id:'time',name:'Time in the saddle',dur:3.8},
+  {id:'climb',name:'Climbing',dur:4},
+  {id:'months',name:'Biggest month',dur:4.2},
+  {id:'cal',name:'Days you rode',dur:4.8},
+  {id:'longest',name:'Longest ride',dur:4.6},
+  {id:'records',name:'Records',dur:4.2},
+  {id:'rhythm',name:'Your rhythm',dur:4},
+  {id:'places',name:'Places',dur:4},
+  {id:'routes',name:'All routes',dur:0},
+  {id:'outro',name:'Summary',dur:4.6}];
+function available(D,id){
+  if(id==='places')return !!(D.areas&&D.areas.length>1);
+  if(id==='records')return !!(D.fast||D.quick||D.climber.gain>0);
+  if(id==='climb')return D.gain>0;
+  if(id==='time')return D.secs>0;
+  return true}
+
+// ---- drawing ----
+function T(c,txt,x,y,size,weight,color,align,sp){
+  c.font=weight+' '+size+'px '+FONT;c.textAlign=align||'center';c.textBaseline='alphabetic';c.fillStyle=color;
+  if('letterSpacing' in c)c.letterSpacing=(sp||0)+'px';c.fillText(txt,x,y);if('letterSpacing' in c)c.letterSpacing='0px'}
+function fit(c,txt,size,weight,maxW,sp){c.font=weight+' '+size+'px '+FONT;if('letterSpacing' in c)c.letterSpacing=(sp||0)+'px';
+  var w=c.measureText(txt).width;if('letterSpacing' in c)c.letterSpacing='0px';return w>maxW?size*maxW/w:size}
+function Tfit(c,txt,x,y,size,weight,color,align,sp,maxW){T(c,txt,x,y,fit(c,txt,size,weight,maxW,sp),weight,color,align,sp)}
+function rr(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+
+function stage(c,W,H,D,st,s,heatA){
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.fillStyle='#0a0c0f';c.fillRect(0,0,W,H);
+  if(st.heat&&heatA){c.globalAlpha=heatA;c.drawImage(st.heat,0,0,W,H);c.globalAlpha=1}
+  var g=c.createRadialGradient(W/2,H*.3,0,W/2,H*.3,Math.max(W,H)*.75);g.addColorStop(0,rgba(st.accent,.17));g.addColorStop(1,rgba(st.accent,0));
+  c.fillStyle=g;c.fillRect(0,0,W,H);
+  T(c,'TRAIL HEAT WRAPPED  \u00b7  '+D.year,W/2,H*.06,26*s,'700','rgba(255,255,255,.4)','center',5*s)}
+function kicker(c,W,H,txt,a,s,y){c.globalAlpha=a;T(c,txt,W/2,y||H*.2,44*s,'700','rgba(255,255,255,.62)','center',9*s);c.globalAlpha=1}
+function bigNum(c,W,H,txt,y,size,st,a,s,maxW){
+  c.globalAlpha=a;var sz=fit(c,txt,size*s,'900',maxW||W*.9,0),g=c.createLinearGradient(0,y-sz*.8,0,y);
+  g.addColorStop(0,lighten(st.accent,.55));g.addColorStop(1,st.accent);T(c,txt,W/2,y,sz,'900',g,'center',0);c.globalAlpha=1;return sz}
+function unit(c,W,txt,y,s,a,col){c.globalAlpha=a;T(c,txt,W/2,y,56*s,'800',col||'rgba(255,255,255,.85)','center',10*s);c.globalAlpha=1}
+function note(c,W,txt,y,s,a,size,col){c.globalAlpha=a;Tfit(c,txt,W/2,y,(size||46)*s,'600',col||'#fff','center',0,W*.86);c.globalAlpha=1}
+
+var SC={};
+SC.intro=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s,.32);
+  kicker(c,W,H,'YOUR',eo(prog(lt,.1,.5)),s,H*.3);
+  var yr=String(D.year),sz=330*s;c.font='900 '+sz+'px '+FONT;var tw=c.measureText(yr).width,x0=W/2-tw/2,g=c.createLinearGradient(0,H*.5-sz*.8,0,H*.5);
+  g.addColorStop(0,lighten(st.accent,.55));g.addColorStop(1,st.accent);
+  for(var i=0;i<yr.length;i++){
+    var pre=c.measureText(yr.slice(0,i)).width,cw=c.measureText(yr[i]).width,e=eo(prog(lt,.2+i*.13,.7));
+    c.save();c.globalAlpha=e;c.fillStyle=g;c.textAlign='left';c.font='900 '+sz+'px '+FONT;c.fillText(yr[i],x0+pre,H*.5+(1-e)*90*s);c.restore()}
+  c.globalAlpha=eo(prog(lt,.9,.6));T(c,'WRAPPED',W/2,H*.58,70*s,'800','#fff','center',24*s);c.globalAlpha=1;
+  note(c,W,D.n+' ride'+(D.n===1?'':'s')+'  \u00b7  '+dateStr(D.first)+' to '+dateStr(D.last),H*.66,s,eo(prog(lt,1.4,.6)),38,'rgba(255,255,255,.6)')};
+SC.dist=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'THIS YEAR YOU RODE',eo(prog(lt,0,.4)),s,H*.26);
+  var v=D.dist*eo(prog(lt,.2,1.9)),y=H*.43;
+  bigNum(c,W,H,num(v),y,330,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,'KILOMETRES',y+90*s,s,eo(prog(lt,.5,.5)));
+  var frac=Math.min(1),bw=W*.8,bx=(W-bw)/2,by=H*.6,bh=24*s,e=eo(prog(lt,1.5,1.4));
+  c.globalAlpha=eo(prog(lt,1.4,.5));
+  c.fillStyle='rgba(255,255,255,.12)';rr(c,bx,by,bw,bh,bh/2);c.fill();
+  var f=Math.min(1,D.dist/EARTH)*e;if(f>0){c.fillStyle=st.accent;rr(c,bx,by,Math.max(bh,bw*f),bh,bh/2);c.fill()}
+  T(c,num(D.dist/EARTH*100,D.dist/EARTH*100<10?1:0)+'% of the way around the Earth',W/2,by-26*s,36*s,'600','rgba(255,255,255,.75)','center',0);
+  c.globalAlpha=1;
+  var ref=pickRef(DIST_REF,D.dist);
+  if(ref)note(c,W,times(D.dist/ref[1])+'\u00d7 '+ref[0],H*.73,s,eo(prog(lt,2.2,.6)),52);
+  else note(c,W,num(D.dist/42.195*100)+'% of a marathon',H*.73,s,eo(prog(lt,2.2,.6)),52);
+  if(D.prevDist>0){var d=(D.dist-D.prevDist)/D.prevDist*100;
+    note(c,W,(d>=0?'\u25b2 ':'\u25bc ')+num(Math.abs(d))+'% vs '+(D.year-1),H*.8,s,eo(prog(lt,2.8,.6)),42,d>=0?st.accent:'rgba(255,255,255,.6)')}};
+SC.time=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOU SPENT',eo(prog(lt,0,.4)),s,H*.26);
+  var hrs=D.secs/3600,v=hrs*eo(prog(lt,.2,1.7)),y=H*.43;
+  bigNum(c,W,H,num(v,hrs<10?1:0),y,330,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,'HOURS ON THE MOVE',y+90*s,s,eo(prog(lt,.5,.5)));
+  note(c,W,hrs>=24?num(hrs/24,1)+' full days, non-stop':'about '+num(hrs*60)+' minutes',H*.62,s,eo(prog(lt,1.8,.6)),52);
+  var cols=[['AVG RIDE',num(D.avgRide,1)+' km'],['AVG SPEED',D.avgSpeed?num(D.avgSpeed,1)+' km/h':'-'],['RIDES',String(D.n)]],cw=W*.86/3,x0=W*.07;
+  cols.forEach(function(k,i){var a=eo(prog(lt,2.2+i*.2,.5)),cx=x0+cw*(i+.5);
+    c.globalAlpha=a;T(c,k[0],cx,H*.77,26*s,'700','rgba(255,255,255,.5)','center',5*s);Tfit(c,k[1],cx,H*.77+64*s,60*s,'800','#fff','center',0,cw*.92);c.globalAlpha=1})};
+SC.climb=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'AND YOU CLIMBED',eo(prog(lt,0,.4)),s,H*.26);
+  var v=D.gain*eo(prog(lt,.2,1.9)),y=H*.43;
+  bigNum(c,W,H,num(v),y,330,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,'METRES',y+90*s,s,eo(prog(lt,.5,.5)));
+  var ref=pickRef(CLIMB_REF,D.gain);
+  if(ref){
+    var bw=W*.8,bx=(W-bw)/2,top=Math.max(D.gain,ref[1]),e=eo(prog(lt,1.4,1.4)),bh=26*s;
+    c.globalAlpha=eo(prog(lt,1.3,.4));
+    T(c,ref[0]+'  '+num(ref[1])+' m',bx,H*.58,32*s,'600','rgba(255,255,255,.6)','left',0);
+    c.fillStyle='rgba(255,255,255,.28)';rr(c,bx,H*.6,Math.max(bh,bw*ref[1]/top*e),bh,bh/2);c.fill();
+    T(c,'You  '+num(D.gain)+' m',bx,H*.68,32*s,'600','rgba(255,255,255,.85)','left',0);
+    c.fillStyle=st.accent;rr(c,bx,H*.70,Math.max(bh,bw*D.gain/top*e),bh,bh/2);c.fill();c.globalAlpha=1;
+    note(c,W,times(D.gain/ref[1])+'\u00d7 '+ref[0],H*.81,s,eo(prog(lt,2.4,.6)),52)}
+  else note(c,W,'about '+num(D.gain/3)+' flights of stairs',H*.66,s,eo(prog(lt,1.6,.6)),52)};
+SC.months=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOUR BIGGEST MONTH',eo(prog(lt,0,.4)),s,H*.22);
+  var a=eo(prog(lt,.1,.5));c.globalAlpha=a;
+  Tfit(c,MON[D.bestMonth].toUpperCase(),W/2,H*.33,170*s,'900',st.accent,'center',0,W*.9);
+  T(c,num(D.month[D.bestMonth])+' km  \u00b7  '+D.monthN[D.bestMonth]+' ride'+(D.monthN[D.bestMonth]===1?'':'s'),W/2,H*.38,44*s,'700','#fff','center',0);c.globalAlpha=1;
+  var cw=W*.84,x0=(W-cw)/2,slot=cw/12,bw=slot*.62,base=H*.76,maxH=H*.28,mx=Math.max.apply(null,D.month)||1;
+  c.fillStyle='rgba(255,255,255,.14)';c.fillRect(x0,base+2*s,cw,2*s);
+  for(var m=0;m<12;m++){
+    var e=eo(prog(lt,.7+m*.09,.8)),h=Math.max(e>0?4*s:0,maxH*D.month[m]/mx*e),x=x0+slot*m+(slot-bw)/2,top=m===D.bestMonth;
+    c.fillStyle=top?st.accent:'rgba(255,255,255,.3)';rr(c,x,base-h,bw,h,bw*.28);c.fill();
+    T(c,MS[m],x+bw/2,base+44*s,30*s,'700',top?'#fff':'rgba(255,255,255,.5)','center',0);
+    if(top&&e>.9){T(c,num(D.month[m]),x+bw/2,base-h-18*s,30*s,'800','#fff','center',0)}}};
+SC.cal=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOU SHOWED UP ON',eo(prog(lt,0,.4)),s,H*.19);
+  var v=D.activeDays*eo(prog(lt,.2,1.4));
+  bigNum(c,W,H,String(Math.round(v)),H*.31,260,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,D.activeDays===1?'DAY':'DAYS',H*.31+66*s,s,eo(prog(lt,.5,.5)));
+  var K=D.cal,cs=Math.min(W*.88/4/7.6,H*.46/(3*7.4)),bwid=cs*7.6,gx=(W-bwid*4)/2,y0=H*.4,bhgt=cs*7.4,hl=prog(lt,3.7,.5),year=D.year;
+  for(var m=0;m<12;m++){
+    var col=m%4,row=Math.floor(m/4),bx=gx+col*bwid,by=y0+row*bhgt,first=new Date(year,m,1),off=(first.getDay()+6)%7,nd=new Date(year,m+1,0).getDate(),
+        doy0=Math.round((Date.UTC(year,m,1)-Date.UTC(year,0,1))/864e5);
+    c.globalAlpha=eo(prog(lt,.4+m*.12,.4));T(c,MON[m].slice(0,3).toUpperCase(),bx+cs*.1,by+cs*.62,cs*.6,'700','rgba(255,255,255,.5)','left',cs*.1);c.globalAlpha=1;
+    for(var dd=0;dd<nd;dd++){
+      var d=doy0+dd,e=eo(prog(lt,.6+d/K.days*2.4,.3));if(e<=0)continue;
+      var cx=bx+((off+dd)%7)*cs+cs*.1,cy=by+cs*1.1+Math.floor((off+dd)/7)*cs,act=K.km[d]>0,inStreak=(K.j0+d)>=D.streakIdx[0]&&(K.j0+d)<=D.streakIdx[1];
+      c.globalAlpha=e;
+      c.fillStyle=act?(inStreak&&hl>0&&D.streak>1?lighten(st.accent,.7*hl):rgba(st.accent,.4+.6*Math.min(1,K.km[d]/K.ref))):'rgba(255,255,255,.09)';
+      rr(c,cx,cy,cs*.82,cs*.82,cs*.2);c.fill()}}
+  c.globalAlpha=1;
+  var yb=y0+3*bhgt;
+  if(D.streak>1)note(c,W,'Longest streak: '+D.streak+' days in a row',yb+40*s,s,eo(prog(lt,3.6,.5)),48);
+  if(D.streak>1)note(c,W,dateStr(D.streakFrom)+' to '+dateStr(D.streakTo),yb+96*s,s,eo(prog(lt,3.8,.5)),34,'rgba(255,255,255,.55)')};
+SC.longest=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  var L=D.longest;
+  kicker(c,W,H,'YOUR LONGEST RIDE',eo(prog(lt,0,.4)),s,H*.2);
+  bigNum(c,W,H,num(L.dist*eo(prog(lt,.2,1.4)),1),H*.33,250,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,'KILOMETRES',H*.33+70*s,s,eo(prog(lt,.5,.5)));
+  note(c,W,(L.name?L.name+'  \u00b7  ':'')+dateStr(L.date,true),H*.41,s,eo(prog(lt,.9,.5)),38,'rgba(255,255,255,.65)');
+  var tr=L.trace;if(!tr)return;
+  var bw=W*.8,bh=H*.4,bx=(W-bw)/2,by=H*.46,sc=Math.min(bw,bh),ox=bx+(bw-tr.w*sc)/2,oy=by+(bh-tr.h*sc)/2,
+      n=tr.pts.length,upto=Math.floor(n*eio(prog(lt,.9,2.6))),i,hx=0,hy=0;
+  c.lineCap='round';c.lineJoin='round';
+  [[16*s,.12],[7*s,.3],[3.4*s,1]].forEach(function(pass,pi){
+    c.lineWidth=pass[0];c.strokeStyle=pi===2?lighten(st.accent,.45):rgba(st.accent,pass[1]);
+    c.beginPath();var pen=false;
+    for(i=0;i<upto;i++){var p=tr.pts[i];if(!p){pen=false;continue}
+      var x=ox+p[0]*sc,y=oy+p[1]*sc;if(!pen){c.moveTo(x,y);pen=true}else c.lineTo(x,y);hx=x;hy=y}
+    c.stroke()});
+  if(upto>0&&upto<n){c.fillStyle='#fff6d8';c.beginPath();c.arc(hx,hy,9*s,0,6.283);c.fill()}};
+SC.records=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOUR RECORDS',eo(prog(lt,0,.4)),s,H*.2);
+  var rows=[];
+  if(D.fast)rows.push(['TOP SPEED',num(D.fast.v,1),'km/h',D.fast.date]);
+  if(D.climber.gain>0)rows.push(['BIGGEST CLIMB',num(D.climber.gain),'m',D.climber.date]);
+  if(D.quick)rows.push(['FASTEST AVERAGE',num(D.quick.v,1),'km/h',D.quick.date,D.quick.dist]);
+  var rh=H*.19,y0=H*.3,pw=W*.84,px=(W-pw)/2;
+  rows.forEach(function(r,i){
+    var e=eo(prog(lt,.4+i*.35,.6)),y=y0+i*(rh+H*.02);c.globalAlpha=e;
+    c.save();c.translate((1-e)*60*s,0);
+    c.fillStyle='rgba(255,255,255,.07)';rr(c,px,y,pw,rh,28*s);c.fill();
+    c.fillStyle=st.accent;rr(c,px,y+rh*.2,8*s,rh*.6,4*s);c.fill();
+    T(c,r[0],px+44*s,y+rh*.36,28*s,'700','rgba(255,255,255,.55)','left',5*s);
+    T(c,dateStr(r[3],true)+(r[4]?'  \u00b7  '+num(r[4],1)+' km ride':''),px+44*s,y+rh*.78,28*s,'600','rgba(255,255,255,.5)','left',0);
+    c.font='900 '+(86*s)+'px '+FONT;c.textAlign='right';c.fillStyle='#fff';
+    T(c,r[2],px+pw-34*s,y+rh*.7,38*s,'800',st.accent,'right',0);
+    c.font='800 '+(38*s)+'px '+FONT;var uw=c.measureText(r[2]).width;
+    T(c,r[1],px+pw-34*s-uw-14*s,y+rh*.7,86*s,'900','#fff','right',0);
+    c.restore();c.globalAlpha=1})};
+SC.rhythm=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOUR FAVOURITE DAY TO RIDE',eo(prog(lt,0,.4)),s,H*.22);
+  c.globalAlpha=eo(prog(lt,.1,.5));Tfit(c,DOW[D.bestDow].toUpperCase(),W/2,H*.33,150*s,'900',st.accent,'center',0,W*.9);
+  T(c,D.dow[D.bestDow]+' ride'+(D.dow[D.bestDow]===1?'':'s')+'  \u00b7  '+num(D.dowKm[D.bestDow])+' km',W/2,H*.385,42*s,'700','#fff','center',0);c.globalAlpha=1;
+  var cw=W*.8,x0=(W-cw)/2,slot=cw/7,bw=slot*.6,base=H*.64,maxH=H*.18,mx=Math.max.apply(null,D.dow)||1;
+  c.fillStyle='rgba(255,255,255,.14)';c.fillRect(x0,base+2*s,cw,2*s);
+  for(var d=0;d<7;d++){var e=eo(prog(lt,.6+d*.1,.7)),h=Math.max(e>0?4*s:0,maxH*D.dow[d]/mx*e),x=x0+slot*d+(slot-bw)/2,top=d===D.bestDow;
+    c.fillStyle=top?st.accent:'rgba(255,255,255,.3)';rr(c,x,base-h,bw,h,bw*.28);c.fill();
+    T(c,DS[d],x+bw/2,base+44*s,30*s,'700',top?'#fff':'rgba(255,255,255,.5)','center',0)}
+  var names={morning:'mornings',afternoon:'afternoons',evening:'evenings',night:'late nights'};
+  note(c,W,D.todPct+'% of your rides start in the '+names[D.todBest].replace(/s$/,''),H*.79,s,eo(prog(lt,2.1,.6)),44)};
+SC.places=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s);
+  kicker(c,W,H,'YOU RODE IN',eo(prog(lt,0,.4)),s,H*.2);
+  bigNum(c,W,H,String(D.areas.length),H*.34,300,st,eo(prog(lt,0,.4)),s);
+  unit(c,W,D.areas.length===1?'PLACE':'PLACES',H*.34+76*s,s,eo(prog(lt,.4,.5)));
+  var list=D.areas.slice(0,4),mx=list[0].km||1,pw=W*.8,px=(W-pw)/2,y0=H*.52,rh=H*.1;
+  list.forEach(function(a,i){var e=eo(prog(lt,.8+i*.3,.7)),y=y0+i*rh;c.globalAlpha=e;
+    Tfit(c,a.name,px,y,40*s,'700','#fff','left',0,pw*.62);T(c,num(a.km)+' km',px+pw,y,36*s,'700','rgba(255,255,255,.7)','right',0);
+    c.fillStyle='rgba(255,255,255,.1)';rr(c,px,y+16*s,pw,14*s,7*s);c.fill();
+    c.fillStyle=st.accent;rr(c,px,y+16*s,Math.max(14*s,pw*a.km/mx*e),14*s,7*s);c.fill();c.globalAlpha=1})};
+SC.outro=function(c,W,H,D,st,lt,s){
+  stage(c,W,H,D,st,s,.4);
+  kicker(c,W,H,'THAT\u2019S A WRAP',eo(prog(lt,0,.4)),s,H*.17);
+  c.globalAlpha=eo(prog(lt,.1,.5));Tfit(c,D.year+' IN NUMBERS',W/2,H*.245,96*s,'900','#fff','center',0,W*.9);c.globalAlpha=1;
+  var hrs=D.secs/3600;
+  var tiles=[['RIDES',String(D.n)],['DISTANCE',num(D.dist)+' km'],['MOVING TIME',num(hrs,hrs<10?1:0)+' h'],['CLIMBING',num(D.gain)+' m'],['ACTIVE DAYS',String(D.activeDays)],['LONGEST STREAK',D.streak+(D.streak===1?' day':' days')]];
+  var cols=2,gx=W*.05,tw=(W*.86-gx)/cols,th=H*.12,x0=W*.07,y0=H*.31,gy=H*.022;
+  tiles.forEach(function(t,i){var col=i%cols,row=Math.floor(i/cols),e=pop(prog(lt,.5+i*.15,.6)),x=x0+col*(tw+gx),y=y0+row*(th+gy);
+    if(e<=0)return;c.save();c.translate(x+tw/2,y+th/2);c.scale(e,e);c.globalAlpha=Math.min(1,e*1.4);
+    c.fillStyle='rgba(10,12,15,.72)';rr(c,-tw/2,-th/2,tw,th,26*s);c.fill();c.strokeStyle=rgba(st.accent,.5);c.lineWidth=2*s;c.stroke();
+    T(c,t[0],0,-th*.16,24*s,'700','rgba(255,255,255,.55)','center',5*s);Tfit(c,t[1],0,th*.26,64*s,'900','#fff','center',0,tw*.86);c.restore()});
+  c.globalAlpha=1;
+  note(c,W,'See you in '+(D.year+1),H*.88,s,eo(prog(lt,2.6,.7)),56,st.accent)};
+
+function draw(c,W,H,id,lt,D,st){
+  var s=Math.min(W/1080,H/1920);if(SC[id])SC[id](c,W,H,D,st,lt,s)}
+// the header drawn over the all-routes scene
+function routesHeader(c,W,H,D,st,y){
+  var s=Math.min(W/1080,H/1920)*1.2;c.save();c.shadowColor='rgba(0,0,0,.8)';c.shadowBlur=10*s;
+  T(c,'ALL '+D.n+' RIDE'+(D.n===1?'':'S')+'  \u00b7  '+D.year,W/2,y,28*s,'800','rgba(255,255,255,.9)','center',6*s);c.restore()}
+
+window.__wrapped={compute:compute,SCENES:SCENES,available:available,draw:draw,routesHeader:routesHeader};
+})();
+</script>
+<script>
+(function(){
 var T=window.__T,$=T.$,heat=window.__heat,F=window.__fmt;
 var CAN_SAVE=!!window.__STANDALONE&&typeof MediaRecorder!=='undefined'&&!!HTMLCanvasElement.prototype.captureStream;
 var X={a:null,P:null,P2:null,L:null,mode:'single',raf:0,running:false,url:null,bgKey:'',bgC:null,bgP:null,bgTok:0};
@@ -2084,17 +2391,18 @@ function wantBgFol(o,P){
     setStatus(fails?'Could not load map tiles for '+fails+' of '+F.rv.length+' areas (offline, or the tile server refused). Those will be black.':'');
     if(!X.running)redrawStill()});
   return X.bgP}
-function redrawStill(){if(X.mode==='all'){if(X.P2)drawAll(X.P2,1)}else if(X.P)drawFrame(X.P,1)}
+function drawStillAll(P){if(X.wrapped)drawWrappedStill(P);else drawAll(P,1)}
+function redrawStill(){if(X.mode==='all'){if(X.P2)drawStillAll(X.P2)}else if(X.P)drawFrame(X.P,1)}
 function fastLayout(){
   if(X.mode!=='all'||!T.acts().length)return;
-  var o=opts();X.P2=prepAll(o.W,o.H,o,true);if(!X.P2)return;drawAll(X.P2,1)}
+  var o=opts();X.P2=prepAll(o.W,o.H,o,true);if(!X.P2)return;drawStillAll(X.P2)}
 function layout(){
   var o=opts();
   if(X.mode==='all'&&!T.acts().length)return;
   if(X.mode==='single'&&!X.a)return;
   cv.width=o.W;cv.height=o.H;setAspect(o.W,o.H);
-  if(X.mode==='all'){X.P2=prepAll(o.W,o.H,o);if(!X.P2)return;if(X.P2.fol){wantBg(o,X.P2);drawAll(X.P2,1)}
-    else{X.P2.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P2))?X.bgC:null;drawAll(X.P2,1);wantBg(o,X.P2)}}
+  if(X.mode==='all'){X.P2=prepAll(o.W,o.H,o);if(!X.P2)return;if(X.wrapped)buildWHeat(X.P2,o);if(X.P2.fol){wantBg(o,X.P2);drawStillAll(X.P2)}
+    else{X.P2.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P2))?X.bgC:null;drawStillAll(X.P2);wantBg(o,X.P2)}}
   else{X.P=prep(X.a,o.W,o.H,o);X.P.bg=(o.bg!=='black'&&X.bgC&&X.bgKey===bgKey(o,X.P))?X.bgC:null;drawFrame(X.P,1);wantBg(o,X.P)}
   if(o.bg==='black'){X.bgKey='';X.bgC=null;setStatus('')}
 }
@@ -2229,7 +2537,8 @@ function run(record){
   X.running=true;$('x-prev').disabled=true;$('x-rec').disabled=true;
   var o=opts(),hold=1.5,rec=null,chunks=[],mime='',ease=EASE[o.ease]||EASE.linear,recT0=0,all=X.mode==='all';
   if(o.ease==='speed'&&!all){var sm=speedMap(Pm);if(sm)ease=sm;else{ease=EASE.linear;setStatus('This ride has no usable timestamps, so linear is used.')}}
-  if(all&&Pm.fol){o.dur=Pm.fol.eff;ease=EASE.linear}
+  if(all&&X.wrapped){X.TL=wrapTL(Pm,o);o.dur=X.TL.total;ease=EASE.linear}
+  else if(all&&Pm.fol){o.dur=Pm.fol.eff;ease=EASE.linear}
   var ready=(X.bgP||Promise.resolve());
   ready.then(function(){
     Pm=all?X.P2:X.P;
@@ -2237,7 +2546,7 @@ function run(record){
     if(!X.running)return;
     go();
   });
-  function frame(p){if(all&&Pm.fol)drawAllFol(Pm,p*Pm.fol.eff,false);else if(all)drawAll(Pm,p);else drawFrame(Pm,p)}
+  function frame(p){if(all&&X.wrapped)drawWrapped(Pm,p*X.TL.total);else if(all&&Pm.fol)drawAllFol(Pm,p*Pm.fol.eff,false);else if(all)drawAll(Pm,p);else drawFrame(Pm,p)}
   function go(){
   if(record){
     if(CAN_FRAMES&&o.engine==='frames'){
@@ -2247,7 +2556,7 @@ function run(record){
         if(!blob){setStatus('This browser cannot encode H.264 here, using real time capture instead.');o.engine='live';go();return}
         X.url=URL.createObjectURL(blob);
         var v=$('xvid');v.src=X.url;v.hidden=false;cv.hidden=true;
-        var a=$('x-dl');a.href=X.url;a.download='trail-heat-'+(all?'all-rides':X.a.name.replace(/\.gpx$/i,'').replace(/[^\w-]+/g,'_'))+'.mp4';a.hidden=false;
+        var a=$('x-dl');a.href=X.url;a.download=fname()+'.mp4';a.hidden=false;
         setStatus('Done: '+o.W+' x '+o.H+' MP4, '+(o.dur+1.5).toFixed(1)+' s, '+(blob.size/1048576).toFixed(1)+' MB.');stopRun();
       }).catch(function(e){setStatus('Frame by frame export failed ('+(e&&e.message?e.message:e)+'). Try Real time capture.');stopRun()});
       return;
@@ -2261,7 +2570,7 @@ function run(record){
       var fin=function(blob){
       X.url=URL.createObjectURL(blob);
       var v=$('xvid');v.src=X.url;v.hidden=false;cv.hidden=true;
-      var a=$('x-dl');a.href=X.url;a.download='trail-heat-'+(all?'all-rides':X.a.name.replace(/\.gpx$/i,'').replace(/[^\w-]+/g,'_'))+'.'+ext;a.hidden=false;
+      var a=$('x-dl');a.href=X.url;a.download=fname()+'.'+ext;a.hidden=false;
       setStatus('Done: '+o.W+' x '+o.H+' '+ext.toUpperCase()+', '+secs.toFixed(1)+' s, '+(blob.size/1048576).toFixed(1)+' MB.');stopRun();
       };
       if(ext==='webm')fixWebmDuration(blob,secs*1000).then(fin,function(){fin(blob)});else fin(blob);
@@ -2300,7 +2609,7 @@ function limitStats(){
 }
 function openCommon(mode){
   X.mode=mode;X.vauto=true;X.vw=null;resetOutput();stopRun();X.bgKey='';X.bgC=null;X.bgP=null;X.bgTok=(X.bgTok||0)+1;
-  $('mopts').classList.toggle('all',mode==='all');
+  $('mopts').classList.toggle('all',mode==='all');$('mopts').classList.toggle('wrapped',!!X.wrapped);$('x-durt').textContent=X.wrapped?'All-routes animation length (seconds)':'Animation length (seconds)';
   var bg=$('x-bg');[].forEach.call(bg.querySelectorAll('.needmap'),function(o){o.disabled=!HAS_MAP});
   if(!HAS_MAP&&bg.value!=='black')bg.value='black';
   $('x-dimrow').hidden=bg.value==='black';
@@ -2357,7 +2666,7 @@ $('x-pre-del').onclick=function(){
 function open(i){
   var a=T.acts()[i];if(!a)return;
   var pz=heat.privacy()/1000;if(pz&&a.dist<2*pz+.05){T.msg('This ride is shorter than the hidden start and end zones, so there is nothing to show. Lower the hidden distance in Adjust to export it.');return}
-  X.a=a;X.sub=null;X.mask=null;X.regs=null;X.reg='all';
+  X.a=a;X.sub=null;X.mask=null;X.regs=null;X.reg='all';X.wrapped=null;
   $('x-title').textContent='Export route video';
   $('xname').textContent=a.name+' · '+F.fmt(a.dist,1)+' km';
   $('x-col').value=toHex(heat.palettes[heat.settings.palette].r[3][1]);
@@ -2367,9 +2676,90 @@ function open(i){
   $('x-dur').value=8;
   openCommon('single');buildStats(a);listPresets('');layout();
 }
+// ----- Wrapped: a year in review -----
+var WR=window.__wrapped;
+function fname(){
+  if(X.wrapped)return 'trail-heat-wrapped-'+X.wrapped.year;
+  return 'trail-heat-'+(X.mode==='all'?'all-rides':X.a.name.replace(/\.gpx$/i,'').replace(/[^\w-]+/g,'_'))}
+function wAccent(){return toHex(heat.palettes[heat.settings.palette].r[3][1])}
+function wOn(id){var w=X.wrapped;return !!w&&w.D&&WR.available(w.D,id)&&w.on[id]!==false}
+function wrapTL(P,o){
+  var D=X.wrapped.D,list=[],t=0;
+  WR.SCENES.forEach(function(sc){
+    if(!wOn(sc.id))return;
+    var d=sc.dur;if(sc.id==='routes')d=P.fol?P.fol.eff:o.dur;
+    list.push({id:sc.id,t0:t,dur:d});t+=d});
+  return {list:list,total:Math.max(1,t)}}
+function wStyle(){return {accent:wAccent(),heat:X.wHeat}}
+// all of the year's routes in one picture, used faintly behind the intro and summary
+function buildWHeat(P,o){
+  var W=o.W,H=o.H,cvn=document.createElement('canvas');cvn.width=W;cvn.height=H;
+  var b=heat.worldBounds(X.regs&&X.regs.length?X.regs[0].idx:null)||heat.worldBounds(null);if(!b)return;
+  var f=fitRect(b,{x:W*.07,y:H*.14,w:W*.86,h:H*.72});
+  heat.paint(null,W,H,f.k,f.ox,f.oy,P.dp,null,P.L,{measure:true});
+  heat.paint(cvn.getContext('2d'),W,H,f.k,f.ox,f.oy,P.dp,1,P.L,{dark:true});
+  X.wHeat=cvn;
+  if(!P.fol)heat.paint(null,W,H,P.k,P.ox,P.oy,P.dp,null,P.L,{measure:true,mask:X.mask});
+}
+function drawWrapped(P,u){
+  var TL=X.TL&&X.running?X.TL:wrapTL(P,P.o),i=0,n=TL.list.length;
+  if(!n)return;
+  while(i<n-1&&u>=TL.list[i].t0+TL.list[i].dur)i++;
+  var sc=TL.list[i],lt=Math.max(0,Math.min(u-sc.t0,sc.dur));
+  drawWScene(P,sc,lt,i===0,i===n-1)}
+function drawWScene(P,sc,lt,first,last){
+  var D=X.wrapped.D,st=wStyle();
+  if(sc.id==='routes'){
+    if(P.fol)drawAllFol(P,lt,false);
+    else drawAll(P,(EASE[P.o.ease]||EASE.linear)(Math.max(0,Math.min(1,lt/sc.dur))));
+    WR.routesHeader(c,P.W,P.H,D,st,P.fol?P.H*.035:Math.round(Math.min(P.H,P.W*1.78)*.035)+18)}
+  else{if(D.areas)D.areas.forEach(function(a){a.name=areaName(a.r)});WR.draw(c,P.W,P.H,sc.id,lt,D,st)}
+  var a=Math.min(first?1:lt/.4,last?1:(sc.dur-lt)/.4);
+  if(a<1){c.globalAlpha=1-Math.max(0,a);c.fillStyle='#0a0c0f';c.fillRect(0,0,P.W,P.H);c.globalAlpha=1}}
+function drawWrappedStill(P){
+  var TL=wrapTL(P,P.o);if(!TL.list.length){c.fillStyle='#0a0c0f';c.fillRect(0,0,P.W,P.H);return}
+  var sc=TL.list[Math.min(1,TL.list.length-1)];
+  if(sc.id==='routes'){drawWScene(P,sc,sc.dur,true,true);return}
+  drawWScene(P,sc,Math.min(sc.dur-.3,3.2),true,true)}
+function wrapYear(y){
+  var w=X.wrapped;w.year=y;
+  w.D=WR.compute(X.wFull,y,heat.privacy());
+  T.setFilter(+new Date(y,0,1),+new Date(y+1,0,1));window.__refresh(true);
+  var A=T.acts();X.sub=null;X.mask=null;X.reg='all';X.regs=computeAreas(A);
+  w.D.areas=X.regs.map(function(r){var km=0;r.idx.forEach(function(i){km+=A[i].dist});return {name:areaName(r),r:r,km:km,rides:r.idx.length}}).sort(function(a,b){return b.km-a.km});
+  buildAreaUI(A);buildWScenes();
+  $('x-dur').value=Math.round(Math.min(20,Math.max(8,5+A.length*.2)));
+}
+function buildWScenes(){
+  var w=X.wrapped,h='';
+  WR.SCENES.forEach(function(sc){
+    var ok=WR.available(w.D,sc.id),on=ok&&w.on[sc.id]!==false;
+    h+='<label class="chk" for="w-s-'+sc.id+'"'+(ok?'':' hidden')+'><input type="checkbox" id="w-s-'+sc.id+'" data-id="'+sc.id+'"'+(on?' checked':'')+'> '+sc.name+'</label>'});
+  $('w-scenes').innerHTML=h}
+function endWrapped(){
+  var w=X.wrapped;X.wrapped=null;X.wFull=null;X.wHeat=null;X.TL=null;
+  $('mopts').classList.remove('wrapped');
+  if(w&&w.prev){T.setFilter(w.prev.from,w.prev.to);window.__refresh(true)}}
+function openWrapped(){
+  var f0=T.filter();T.setFilter(0,0);
+  var ys=T.years();
+  if(!ys.length){T.setFilter(f0.from,f0.to);T.msg('Wrapped needs rides that have a date. Add activity files first.');return}
+  X.a=null;X.wrapped={prev:f0,year:ys[0],D:null,on:{}};X.wFull=T.acts().slice();
+  var h='';ys.forEach(function(y){h+='<option value="'+y+'">'+y+'</option>'});$('w-year').innerHTML=h;
+  $('x-title').textContent='Wrapped';
+  wrapYear(ys[0]);$('w-year').value=String(ys[0]);
+  openCommon('all');updateAreaUI();buildStats(null);listPresets('');layout();
+}
+$('w-year').addEventListener('change',function(){if(X.running||!X.wrapped)return;X.bgKey='';X.bgC=null;X.vauto=true;X.vw=null;wrapYear(+this.value);updateAreaUI();resetOutput();layout()});
+$('w-scenes').addEventListener('change',function(e){
+  var id=e.target.getAttribute&&e.target.getAttribute('data-id');if(!id||!X.wrapped||X.running)return;
+  X.wrapped.on[id]=e.target.checked;
+  if(!WR.SCENES.some(function(sc){return wOn(sc.id)})){e.target.checked=true;X.wrapped.on[id]=true;setStatus('Keep at least one scene.')}
+  resetOutput();layout()});
+$('wrapped').onclick=openWrapped;
 function openAll(){
   var A=T.acts();if(!A.length)return;
-  X.a=null;X.sub=null;X.mask=null;X.reg='all';X.regs=computeAreas(A);
+  X.a=null;X.sub=null;X.mask=null;X.reg='all';X.wrapped=null;X.regs=computeAreas(A);
   $('x-title').textContent='Export animation video';
   buildAreaUI(A);
   $('x-dur').value=Math.round(Math.min(30,Math.max(8,5+A.length*.25)));
@@ -2388,6 +2778,7 @@ function buildAreaUI(A){
 function updateAreaUI(){
   var A=T.acts(),R=X.regs||[],multi=R.length>1,all=X.reg==='all',fol=followOn();
   $('x-followrow').hidden=!(multi&&all);$('x-anames').hidden=!fol;$('x-frame').hidden=fol;
+  if(X.wrapped){$('xname').textContent='Wrapped '+X.wrapped.year+': '+A.length+' ride'+(A.length===1?'':'s');return}
   $('xname').textContent=all?('All '+A.length+' rides, drawn in date order'):((X.sub?X.sub.length:0)+' of '+A.length+' rides, in '+areaName(R[+X.reg])+', drawn in date order');
 }
 $('x-area').addEventListener('change',function(){
@@ -2436,7 +2827,7 @@ $('x-anames').addEventListener('input',function(e){
     X.vw={cx:v.cx,cy:v.cy,s:v.S/Math.min(v.W,v.H)};X.vauto=false;resetOutput();layout()};
   X.syncPan=function(){box.classList.toggle('pan',X.mode==='all')};
 })();
-function close(){X.sub=null;X.mask=null;stopRun();resetOutput();X.bgTok++;$('xmodal').classList.remove('on');document.body.classList.remove('modalopen')}
+function close(){if(X.wrapped)endWrapped();X.sub=null;X.mask=null;stopRun();resetOutput();X.bgTok++;$('xmodal').classList.remove('on');document.body.classList.remove('modalopen')}
 $('x-dur').addEventListener('change',function(){this.value=durVal()});
 function relayout(){if(!X.running){resetOutput();layout()}}
 ['x-size','x-pos','x-col','x-graph','x-look','x-colby'].forEach(function(id){$(id).addEventListener('input',relayout)});
