@@ -1775,6 +1775,16 @@ function countryAt(lat,lon){
     if(x<r.b[0]-150||x>r.b[2]+150||y<r.b[1]-150||y>r.b[3]+150)return;
     for(var k=0;k<r.p.length;k+=2){var d=(r.p[k]-x)*(r.p[k]-x)+(r.p[k+1]-y)*(r.p[k+1]-y);if(d<bd){bd=d;best=c.n}}})});
   return best}
+function hav(la1,lo1,la2,lo2){var r=Math.PI/180,dl=(la2-la1)*r,dn=(lo2-lo1)*r,a=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dn/2)*Math.sin(dn/2);return 12742*Math.asin(Math.sqrt(a))}
+function countryLength(name){
+  if(!CT)return null;
+  var c=CT.filter(function(q){return q.n===name})[0];if(!c)return null;
+  var big=null,ba=-1;c.rings.forEach(function(r){var a=(r.b[2]-r.b[0])*(r.b[3]-r.b[1]);if(a>ba){ba=a;big=r}});
+  var pts=[],step=Math.max(1,Math.floor(big.p.length/2/500));
+  for(var k=0;k<big.p.length;k+=2*step)pts.push([big.p[k+1]/100,big.p[k]/100]);
+  var best=0;for(var i=0;i<pts.length;i++)for(var j=i+1;j<pts.length;j++){var d=hav(pts[i][0],pts[i][1],pts[j][0],pts[j][1]);if(d>best)best=d}
+  return best}
+function theName(n){return /^(United |Dem\. |Central African|Dominican|Netherlands|Philippines|Bahamas|Gambia|Congo|Comoros|Maldives|Seychelles|Solomon|Marshall)/.test(n)?'the '+n:n}
 function countryOf(a){
   if(a._cn!==undefined)return a._cn;
   var idx=[];for(var i=0;i<a.pts.length;i++)if(a.pts[i])idx.push(i);
@@ -1840,6 +1850,7 @@ function compute(all,year,privM,country){
   D.avgRide=D.dist/D.n;
   D.prevDist=prev.reduce(function(s,a){return s+a.dist},0);
   D.areas=null;
+  D.countryLen=country?countryLength(country):null;
   return D}
 
 // scene catalogue: id, label for the dialog, seconds
@@ -1895,13 +1906,13 @@ SC.intro=function(c,W,H,D,st,lt,s){
     var pre=c.measureText(yr.slice(0,i)).width,cw=c.measureText(yr[i]).width,e=eo(prog(lt,.2+i*.13,.7));
     c.save();c.globalAlpha=e;c.fillStyle=g;c.textAlign='left';c.font='900 '+sz+'px '+FONT;c.fillText(yr[i],x0+pre,H*.5+(1-e)*90*s);c.restore()}
   c.globalAlpha=eo(prog(lt,.9,.6));T(c,'WRAPPED',W/2,H*.58,70*s,'800','#fff','center',24*s);c.globalAlpha=1;
-  note(c,W,D.n+' ride'+(D.n===1?'':'s')+(D.country?' in '+D.country:'')+'  \u00b7  '+dateStr(D.first)+' to '+dateStr(D.last),H*.66,s,eo(prog(lt,1.4,.6)),38,'rgba(255,255,255,.6)')};
+  note(c,W,D.n+' ride'+(D.n===1?'':'s')+'  \u00b7  '+dateStr(D.first)+' to '+dateStr(D.last),H*.66,s,eo(prog(lt,1.4,.6)),38,'rgba(255,255,255,.6)')};
 SC.dist=function(c,W,H,D,st,lt,s){
   stage(c,W,H,D,st,s);
   kicker(c,W,H,'THIS YEAR YOU RODE',eo(prog(lt,0,.4)),s,H*.26);
   var v=D.dist*eo(prog(lt,.2,1.9)),y=H*.43;
   bigNum(c,W,H,num(v),y,330,st,eo(prog(lt,0,.4)),s);
-  unit(c,W,D.country?'KILOMETRES IN '+D.country.toUpperCase():'KILOMETRES',y+90*s,s,eo(prog(lt,.5,.5)));
+  unit(c,W,'KILOMETRES',y+90*s,s,eo(prog(lt,.5,.5)));
   var frac=Math.min(1),bw=W*.8,bx=(W-bw)/2,by=H*.6,bh=24*s,e=eo(prog(lt,1.5,1.4));
   c.globalAlpha=eo(prog(lt,1.4,.5));
   c.fillStyle='rgba(255,255,255,.12)';rr(c,bx,by,bw,bh,bh/2);c.fill();
@@ -1909,7 +1920,9 @@ SC.dist=function(c,W,H,D,st,lt,s){
   T(c,num(D.dist/EARTH*100,D.dist/EARTH*100<10?1:0)+'% of the way around the Earth',W/2,by-26*s,36*s,'600','rgba(255,255,255,.75)','center',0);
   c.globalAlpha=1;
   var ref=pickRef(DIST_REF,D.dist);
-  if(ref)note(c,W,times(D.dist/ref[1])+'\u00d7 '+ref[0],H*.73,s,eo(prog(lt,2.2,.6)),52);
+  if(D.countryLen){var cr=D.dist/D.countryLen;
+    note(c,W,(cr>=1?times(cr)+'\u00d7 the length of ':num(cr*100)+'% of the length of ')+theName(D.country),H*.73,s,eo(prog(lt,2.2,.6)),52)}
+  else if(ref)note(c,W,times(D.dist/ref[1])+'\u00d7 '+ref[0],H*.73,s,eo(prog(lt,2.2,.6)),52);
   else note(c,W,num(D.dist/42.195*100)+'% of a marathon',H*.73,s,eo(prog(lt,2.2,.6)),52);
   if(D.prevDist>0){var d=(D.dist-D.prevDist)/D.prevDist*100;
     note(c,W,(d>=0?'\u25b2 ':'\u25bc ')+num(Math.abs(d))+'% vs '+(D.year-1),H*.8,s,eo(prog(lt,2.8,.6)),42,d>=0?st.accent:'rgba(255,255,255,.6)')}};
@@ -2036,7 +2049,7 @@ SC.places=function(c,W,H,D,st,lt,s){
 SC.outro=function(c,W,H,D,st,lt,s){
   stage(c,W,H,D,st,s,.4);
   kicker(c,W,H,'THAT\u2019S A WRAP',eo(prog(lt,0,.4)),s,H*.17);
-  c.globalAlpha=eo(prog(lt,.1,.5));Tfit(c,D.country?D.year+' IN '+D.country.toUpperCase():D.year+' IN NUMBERS',W/2,H*.245,96*s,'900','#fff','center',0,W*.9);c.globalAlpha=1;
+  c.globalAlpha=eo(prog(lt,.1,.5));Tfit(c,D.year+' IN NUMBERS',W/2,H*.245,96*s,'900','#fff','center',0,W*.9);c.globalAlpha=1;
   var hrs=D.secs/3600;
   var tiles=[['RIDES',String(D.n)],['DISTANCE',num(D.dist)+' km'],['MOVING TIME',num(hrs,hrs<10?1:0)+' h'],['CLIMBING',num(D.gain)+' m'],['ACTIVE DAYS',String(D.activeDays)],['LONGEST STREAK',D.streak+(D.streak===1?' week':' weeks')]];
   var cols=2,gx=W*.05,tw=(W*.86-gx)/cols,th=H*.12,x0=W*.07,y0=H*.31,gy=H*.022;
